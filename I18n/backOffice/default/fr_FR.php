@@ -39,4 +39,6 @@ return [
     'YYYY-MM' => 'MM/YYYY',
     'Yesterday sales' => 'Ventes de la veille',
     'Your version' => 'Votre version',
+    'Month shown' => 'Mois affiché',
+    'Refresh the statistics' => 'Actualiser les statistiques',
 ];

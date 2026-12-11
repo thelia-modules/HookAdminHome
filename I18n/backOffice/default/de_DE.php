@@ -37,4 +37,6 @@ return [
     'This year' => 'Dieses Jahr',
     'Today' => 'Heute',
     'Yesterday sales' => 'Verkäufe von Gestern',
+    'Month shown' => 'Angezeigter Monat',
+    'Refresh the statistics' => 'Statistiken aktualisieren',
 ];
