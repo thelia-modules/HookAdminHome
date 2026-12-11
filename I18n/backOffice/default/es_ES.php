@@ -38,4 +38,6 @@ return [
     'This year' => 'Este año',
     'Today' => 'Hoy',
     'Yesterday sales' => 'Ventas de ayer',
+    'Month shown' => 'Mes mostrado',
+    'Refresh the statistics' => 'Actualizar las estadísticas',
 ];

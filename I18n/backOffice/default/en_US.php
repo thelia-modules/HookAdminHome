@@ -40,4 +40,6 @@ return [
     'Today' => 'Today',
     'YYYY-MM' => 'YYYY-MM',
     'Yesterday sales' => 'Yesterday sales',
+    'Month shown' => 'Month shown',
+    'Refresh the statistics' => 'Refresh the statistics',
 ];
