@@ -21,12 +21,14 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 use Thelia\Core\Security\AccessManager;
 use Thelia\Core\Security\Resource\AdminResources;
 use Thelia\Domain\Sales\Service\PortfolioResolver;
+use Thelia\Model\OrderQuery;
+use Thelia\Model\SaleUnit;
 use Thelia\Test\WebIntegrationTestCase;
 use Thelia\Tests\Support\BackOffice\AdminSessionInjector;
 
 /**
- * The sales of the shop are read by an administrator holding the right on the orders, and by no
- * sales representative, whose reach is their portfolio.
+ * The sales of the shop are read by an administrator holding the right on the orders, and neither by a
+ * sales representative, whose reach is their portfolio, nor by an administrator restricted to some sale units.
  */
 final class SalesFiguresAccessTest extends WebIntegrationTestCase
 {
@@ -108,6 +110,44 @@ final class SalesFiguresAccessTest extends WebIntegrationTestCase
         self::assertSame([], array_diff($counts, ['0']));
     }
 
+    #[Test]
+    #[DataProvider('routeProvider')]
+    public function theFiguresAreRefusedToAnAdministratorRestrictedToSomeSaleUnits(string $uri): void
+    {
+        $this->logInRestrictedToASaleUnit();
+        $this->client->request('GET', $uri);
+
+        self::assertSame(403, $this->client->getResponse()->getStatusCode());
+    }
+
+    #[Test]
+    public function theDashboardOfAnAdministratorRestrictedToASaleUnitCountsTheOrdersOfThatUnitOnly(): void
+    {
+        $factory = $this->createFixtureFactory();
+        $factory->order($factory->customer($factory->customerTitle()));
+
+        $this->logInRestrictedToASaleUnit();
+        $page = $this->client->request('GET', '/admin/home');
+
+        self::assertSame(200, $this->client->getResponse()->getStatusCode());
+        self::assertCount(0, $page->filter('#salesStatsTabs'));
+        self::assertCount(0, $page->filter('#jqplot'));
+
+        self::assertGreaterThan(0, OrderQuery::create()->count());
+        self::assertSame(['0'], $page->filter('#block-information a[href*="/admin/orders"] h2')->each(static fn ($count): string => trim($count->text())));
+    }
+
+    private function logInRestrictedToASaleUnit(): void
+    {
+        $factory = $this->createFixtureFactory();
+
+        if (!method_exists($factory, 'adminSaleUnit')) {
+            self::markTestSkipped('Administrators are restricted to sale units from Thelia 3.3.');
+        }
+
+        $this->logIn([AdminResources::HOME, AdminResources::ORDER, AdminResources::CUSTOMER], saleUnit: $factory->saleUnit());
+    }
+
     private function logInAsSalesRepresentative(): void
     {
         if (!class_exists(PortfolioResolver::class)) {
@@ -120,12 +160,16 @@ final class SalesFiguresAccessTest extends WebIntegrationTestCase
     /**
      * @param list<string> $resources
      */
-    private function logIn(array $resources, bool $salesRepresentative = false): void
+    private function logIn(array $resources, bool $salesRepresentative = false, ?SaleUnit $saleUnit = null): void
     {
         $admin = $this->createFixtureFactory()->restrictedAdmin(array_fill_keys($resources, [AccessManager::VIEW]));
 
         if ($salesRepresentative) {
             $admin->setIsSalesRep(1)->save();
+        }
+
+        if (null !== $saleUnit) {
+            $this->createFixtureFactory()->adminSaleUnit($admin, $saleUnit);
         }
 
         $admin->eraseCredentials();

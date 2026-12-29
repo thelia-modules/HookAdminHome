@@ -81,6 +81,7 @@ class AdminHook extends BaseHook
         $orders = OrderQuery::create();
         $this->shopFiguresAccess?->restrictToPortfolio($customers, CustomerTableMap::COL_ID);
         $this->shopFiguresAccess?->restrictToPortfolio($orders, OrderTableMap::COL_CUSTOMER_ID);
+        $this->shopFiguresAccess?->restrictToSaleUnits($orders);
 
         $event->add($this->render('block-information.html.twig', [
             'customerCount' => $customers->count(),
