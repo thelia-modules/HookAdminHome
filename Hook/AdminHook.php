@@ -13,6 +13,7 @@
 namespace HookAdminHome\Hook;
 
 use HookAdminHome\HookAdminHome;
+use HookAdminHome\Service\ShopFiguresAccess;
 use Symfony\Component\Cache\Adapter\AdapterInterface;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 use Thelia\Core\Event\Hook\HookRenderBlockEvent;
@@ -38,6 +39,7 @@ class AdminHook extends BaseHook
         private readonly AdapterInterface $theliaCache,
         ?EventDispatcherInterface $dispatcher = null,
         ?ParserResolver $parserResolver = null,
+        private readonly ?ShopFiguresAccess $shopFiguresAccess = null,
     ) {
         parent::__construct($dispatcher, $parserResolver);
     }
@@ -85,7 +87,7 @@ class AdminHook extends BaseHook
 
     public function blockStatistics(HookRenderEvent $event): void
     {
-        if (1 == HookAdminHome::getConfigValue(HookAdminHome::ACTIVATE_STATS, 1)) {
+        if (1 == HookAdminHome::getConfigValue(HookAdminHome::ACTIVATE_STATS, 1) && $this->canViewSales()) {
             $event->add($this->render('block-statistics.html.twig'));
         }
 
@@ -94,7 +96,7 @@ class AdminHook extends BaseHook
 
     public function blockStatisticsJs(HookRenderEvent $event): void
     {
-        if (1 == HookAdminHome::getConfigValue(HookAdminHome::ACTIVATE_STATS, 1)) {
+        if (1 == HookAdminHome::getConfigValue(HookAdminHome::ACTIVATE_STATS, 1) && $this->canViewSales()) {
             $event->add($this->render('block-statistics-js.html.twig'));
         }
     }
@@ -108,7 +110,7 @@ class AdminHook extends BaseHook
 
     public function blockSalesStatistics(HookRenderBlockEvent $event): void
     {
-        if (1 == HookAdminHome::getConfigValue(HookAdminHome::ACTIVATE_SALES, 1)) {
+        if (1 == HookAdminHome::getConfigValue(HookAdminHome::ACTIVATE_SALES, 1) && $this->canViewSales()) {
             $symbol = Currency::getDefaultCurrency()->getSymbol();
             $request = $this->getRequest();
             $content = trim($this->render('block-sales-statistics.html.twig', [
@@ -186,6 +188,11 @@ class AdminHook extends BaseHook
                 ]);
             }
         }
+    }
+
+    private function canViewSales(): bool
+    {
+        return true === $this->shopFiguresAccess?->canViewSales();
     }
 
     private function buildStatsPeriod(string $startDate, string $endDate, string $symbol, ?\Symfony\Component\HttpFoundation\Request $request): array

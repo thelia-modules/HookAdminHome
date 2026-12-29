@@ -13,10 +13,13 @@
 namespace HookAdminHome\Controller;
 
 use HookAdminHome\HookAdminHome;
+use HookAdminHome\Service\ShopFiguresAccess;
 use Symfony\Component\Cache\Adapter\AdapterInterface;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 use Thelia\Controller\Admin\BaseAdminController;
 use Thelia\Core\Security\AccessManager;
+use Thelia\Core\Security\Resource\AdminResources;
 use Thelia\Model\ConfigQuery;
 use Thelia\Model\Currency;
 use Thelia\Model\CustomerQuery;
@@ -38,9 +41,9 @@ class HomeController extends BaseAdminController
     public const RESOURCE_CODE = 'admin.home';
 
     #[Route("/admin/home/stats", name: "admin.home.stats")]
-    public function loadStatsAjaxAction(AdapterInterface $cacheAdapter)
+    public function loadStatsAjaxAction(AdapterInterface $cacheAdapter, ShopFiguresAccess $shopFiguresAccess)
     {
-        if (null !== $response = $this->checkAuth(self::RESOURCE_CODE, [], AccessManager::VIEW)) {
+        if (null !== $response = $this->refuseUnlessSalesAreVisible($shopFiguresAccess)) {
             return $response;
         }
 
@@ -73,8 +76,12 @@ class HomeController extends BaseAdminController
     }
 
     #[Route("/admin/home/month-sales-block/{month}/{year}", name: "admin.home.month.sales.block", requirements: ["month" => "\d+", "year" => "\d+"])]
-    public function blockMonthSalesStatistics(int $month, int $year)
+    public function blockMonthSalesStatistics(int $month, int $year, ShopFiguresAccess $shopFiguresAccess)
     {
+        if (null !== $response = $this->refuseUnlessSalesAreVisible($shopFiguresAccess)) {
+            return $response;
+        }
+
         $baseDate = sprintf('%04d-%02d', $year, $month);
 
         $startDate = "$baseDate-01";
@@ -167,6 +174,17 @@ class HomeController extends BaseAdminController
         $cancelledOrderSeries->valueFormat = '%d';
 
         return $data;
+    }
+
+    private function refuseUnlessSalesAreVisible(ShopFiguresAccess $shopFiguresAccess): ?Response
+    {
+        if (null !== $response = $this->checkAuth([self::RESOURCE_CODE, AdminResources::ORDER], [], AccessManager::VIEW)) {
+            return $response;
+        }
+
+        return $shopFiguresAccess->canViewSales()
+            ? null
+            : $this->errorPage($this->translator->trans("Sorry, you're not allowed to perform this action"), 403);
     }
 
     private function buildStatsPeriod(string $startDate, string $endDate, string $symbol, \Symfony\Component\HttpFoundation\Request $request): array
