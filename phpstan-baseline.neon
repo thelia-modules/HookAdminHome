@@ -1,0 +1,13 @@
+# The sales representatives come with a core newer than the published one: ShopFiguresAccess takes their
+# service as an optional argument, null without it. An entry the core catches up with is not reported.
+parameters:
+    reportUnmatchedIgnoredErrors: false
+    ignoreErrors:
+        -
+            message: '#^Parameter \$portfolioResolver of method HookAdminHome\\Service\\ShopFiguresAccess::__construct\(\) has invalid type Thelia\\Domain\\Sales\\Service\\PortfolioResolver\.$#'
+            count: 1
+            path: Service/ShopFiguresAccess.php
+        -
+            message: '#^Property HookAdminHome\\Service\\ShopFiguresAccess::\$portfolioResolver has unknown class Thelia\\Domain\\Sales\\Service\\PortfolioResolver as its type\.$#'
+            count: 1
+            path: Service/ShopFiguresAccess.php
