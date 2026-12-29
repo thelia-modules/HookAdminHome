@@ -24,6 +24,8 @@ use Thelia\Core\TheliaKernel;
 use Thelia\Model\CategoryQuery;
 use Thelia\Model\Currency;
 use Thelia\Model\CustomerQuery;
+use Thelia\Model\Map\CustomerTableMap;
+use Thelia\Model\Map\OrderTableMap;
 use Thelia\Model\OrderQuery;
 use Thelia\Model\ProductQuery;
 use Thelia\Tools\MoneyFormat;
@@ -75,13 +77,18 @@ class AdminHook extends BaseHook
 
     public function blockInformation(HookRenderEvent $event): void
     {
+        $customers = CustomerQuery::create();
+        $orders = OrderQuery::create();
+        $this->shopFiguresAccess?->restrictToPortfolio($customers, CustomerTableMap::COL_ID);
+        $this->shopFiguresAccess?->restrictToPortfolio($orders, OrderTableMap::COL_CUSTOMER_ID);
+
         $event->add($this->render('block-information.html.twig', [
-            'customerCount' => CustomerQuery::create()->count(),
+            'customerCount' => $customers->count(),
             'categoryCount' => CategoryQuery::create()->count(),
             'productCount' => ProductQuery::create()->count(),
             'productOnlineCount' => ProductQuery::create()->filterByVisible(1)->count(),
             'productOfflineCount' => ProductQuery::create()->filterByVisible(0)->count(),
-            'orderCount' => OrderQuery::create()->count(),
+            'orderCount' => $orders->count(),
         ]));
     }
 

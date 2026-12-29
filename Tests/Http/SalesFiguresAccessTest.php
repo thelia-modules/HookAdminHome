@@ -20,11 +20,13 @@ use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 use Thelia\Core\Security\AccessManager;
 use Thelia\Core\Security\Resource\AdminResources;
+use Thelia\Domain\Sales\Service\PortfolioResolver;
 use Thelia\Test\WebIntegrationTestCase;
 use Thelia\Tests\Support\BackOffice\AdminSessionInjector;
 
 /**
- * The sales of the shop are read only by an administrator holding the right on the orders.
+ * The sales of the shop are read by an administrator holding the right on the orders, and by no
+ * sales representative, whose reach is their portfolio.
  */
 final class SalesFiguresAccessTest extends WebIntegrationTestCase
 {
@@ -68,6 +70,16 @@ final class SalesFiguresAccessTest extends WebIntegrationTestCase
     }
 
     #[Test]
+    #[DataProvider('routeProvider')]
+    public function theFiguresAreRefusedToASalesRepresentative(string $uri): void
+    {
+        $this->logInAsSalesRepresentative();
+        $this->client->request('GET', $uri);
+
+        self::assertSame(403, $this->client->getResponse()->getStatusCode());
+    }
+
+    #[Test]
     public function theDashboardOfAnAdministratorShowsTheSales(): void
     {
         $this->logIn([AdminResources::HOME, AdminResources::ORDER, AdminResources::CUSTOMER]);
@@ -78,12 +90,43 @@ final class SalesFiguresAccessTest extends WebIntegrationTestCase
         self::assertCount(1, $page->filter('#jqplot'));
     }
 
+    #[Test]
+    public function theDashboardOfASalesRepresentativeShowsTheirPortfolioOnly(): void
+    {
+        $factory = $this->createFixtureFactory();
+        $factory->customer($factory->customerTitle());
+
+        $this->logInAsSalesRepresentative();
+        $page = $this->client->request('GET', '/admin/home');
+
+        self::assertSame(200, $this->client->getResponse()->getStatusCode());
+        self::assertCount(0, $page->filter('#salesStatsTabs'));
+        self::assertCount(0, $page->filter('#jqplot'));
+        self::assertStringNotContainsString('jqplot', (string) $this->client->getResponse()->getContent());
+        // Nothing is assigned to them: a counter shown, if the theme shows it at all, stays at zero.
+        $counts = $page->filter('#block-information h2')->each(static fn ($count): string => trim($count->text()));
+        self::assertSame([], array_diff($counts, ['0']));
+    }
+
+    private function logInAsSalesRepresentative(): void
+    {
+        if (!class_exists(PortfolioResolver::class)) {
+            self::markTestSkipped('Sales representatives exist from Thelia 3.5.');
+        }
+
+        $this->logIn([AdminResources::HOME, AdminResources::ORDER, AdminResources::CUSTOMER], true);
+    }
+
     /**
      * @param list<string> $resources
      */
-    private function logIn(array $resources): void
+    private function logIn(array $resources, bool $salesRepresentative = false): void
     {
         $admin = $this->createFixtureFactory()->restrictedAdmin(array_fill_keys($resources, [AccessManager::VIEW]));
+
+        if ($salesRepresentative) {
+            $admin->setIsSalesRep(1)->save();
+        }
 
         $admin->eraseCredentials();
         $this->injector->setAdmin($admin);
