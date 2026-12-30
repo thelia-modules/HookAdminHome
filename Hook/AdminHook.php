@@ -245,16 +245,8 @@ class AdminHook extends BaseHook
                     ? array_filter($theliaReleases, static fn ($theliaRelease): bool => \is_array($theliaRelease) && isset($theliaRelease['prerelease'], $theliaRelease['published_at'], $theliaRelease['tag_name']))
                     : [];
 
-                // Most recent release first: $stableReleases[0] and $preReleases[0] are read below.
-                $publishedAtSort = static function (array $a, array $b): int { return (new \DateTime($b['published_at'])) <=> (new \DateTime($a['published_at'])); };
-
-                $stableReleases = array_filter($theliaReleases, function ($theliaRelease) { return !$theliaRelease['prerelease']; });
-                usort($stableReleases, $publishedAtSort);
-                $latestStableRelease = $stableReleases[0] ?? null;
-
-                $preReleases = array_filter($theliaReleases, function ($theliaRelease) { return $theliaRelease['prerelease']; });
-                usort($preReleases, $publishedAtSort);
-                $latestPreRelease = $preReleases[0] ?? null;
+                $latestStableRelease = self::highestVersion(array_filter($theliaReleases, static fn (array $theliaRelease): bool => !$theliaRelease['prerelease']));
+                $latestPreRelease = self::highestVersion(array_filter($theliaReleases, static fn (array $theliaRelease): bool => (bool) $theliaRelease['prerelease']));
 
                 // Don't display pre-release if they are < than stable release
                 if (null !== $latestPreRelease && null !== $latestStableRelease
@@ -275,5 +267,17 @@ class AdminHook extends BaseHook
         }
 
         return $cachedReleases->get();
+    }
+
+    /**
+     * By version number, not by date: an older series may get its fix after the current one.
+     *
+     * @param array<array{tag_name: string}> $releases
+     */
+    private static function highestVersion(array $releases): ?array
+    {
+        usort($releases, static fn (array $a, array $b): int => version_compare($b['tag_name'], $a['tag_name']));
+
+        return $releases[0] ?? null;
     }
 }
